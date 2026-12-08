@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  # 每次 push 到任意分支都构建 canary (tag push 由 release.yml 处理)
+  push:
+    branches: ['**']
+    tags-ignore: ['**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 同一分支连续提交时, 取消上一次未完成的 canary 构建
+concurrency:
+  group: canary-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-canary:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v5
+
+      - name: 构建并打包 (canary)
+        run: sh build.sh --canary
+
+      - name: 生成 build summary
+        run: |
+          VERSION=$(grep '^version=' module.prop | cut -d= -f2)
+          SHA256=$(sha256sum pixel-cn-gnss-canary.zip | cut -d' ' -f1)
+
+          {
+            echo "## Pixel 国内 GNSS 修复 Canary 构建信息"
+            echo ""
+            echo "| 项目 | 值 |"
+            echo "| --- | --- |"
+            echo "| 模块版本 | \`${VERSION}\` |"
+            echo "| 提交 | \`${GITHUB_SHA}\` |"
+            echo "| 构建产物 | \`pixel-cn-gnss-canary.zip\` |"
+            echo "| SHA-256 | \`${SHA256}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 校验 zip 内容
+        run: |
+          # 确认安装必需的运行时文件都已打进 zip
+          for f in module.prop customize.sh service.sh vendor/etc/gnss/gps.xml; do
+            if ! unzip -Z1 pixel-cn-gnss-canary.zip | grep -qx "$f"; then
+              echo "::error::zip 缺少文件: $f"
+              exit 1
+            fi
+          done
+          echo "==> zip 内容校验通过"
+
+      - name: 上传 canary 构建产物
+        uses: actions/upload-artifact@v6
+        with:
+          name: pixel-cn-gnss-canary
+          path: pixel-cn-gnss-canary.zip
+          retention-days: 30

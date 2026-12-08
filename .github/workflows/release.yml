@@ -1,0 +1,107 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v5
+        with:
+          # 需要完整历史和 tag，才能计算上个 tag 至当前 tag 的提交列表
+          fetch-depth: 0
+
+      - name: 校验 tag 与 module.prop 版本一致
+        run: |
+          VERSION=$(grep '^version=' module.prop | cut -d= -f2)
+          VERSION="${VERSION#v}"
+          TAG="${GITHUB_REF_NAME#v}"
+          if [ "$VERSION" != "$TAG" ]; then
+            echo "::error::tag v${TAG} 与 module.prop version=${VERSION} 不一致，请先同步版本号再打 tag"
+            exit 1
+          fi
+          echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
+
+      - name: 构建并打包 (release)
+        run: sh build.sh
+
+      - name: 校验 zip 内容
+        run: |
+          ZIP="pixel-cn-gnss-${VERSION}.zip"
+          for f in module.prop customize.sh service.sh vendor/etc/gnss/gps.xml; do
+            if ! unzip -Z1 "$ZIP" | grep -qx "$f"; then
+              echo "::error::zip 缺少文件: $f"
+              exit 1
+            fi
+          done
+          # 确认 zip 内 module.prop 的版本与本次 tag 一致
+          PACKED_VERSION=$(unzip -p "$ZIP" module.prop | grep '^version=' | cut -d= -f2)
+          PACKED_VERSION="${PACKED_VERSION#v}"
+          if [ "$PACKED_VERSION" != "$VERSION" ]; then
+            echo "::error::zip 内 module.prop 版本 (${PACKED_VERSION}) 与 tag (${VERSION}) 不一致"
+            exit 1
+          fi
+          echo "==> zip 内容校验通过"
+
+      - name: 生成 build summary
+        run: |
+          ZIP="pixel-cn-gnss-${VERSION}.zip"
+          SHA256=$(sha256sum "$ZIP" | cut -d' ' -f1)
+
+          {
+            echo "## Pixel 国内 GNSS 修复 Release 构建信息"
+            echo ""
+            echo "| 项目 | 值 |"
+            echo "| --- | --- |"
+            echo "| 模块版本 | \`${VERSION}\` |"
+            echo "| 构建产物 | \`${ZIP}\` |"
+            echo "| SHA-256 | \`${SHA256}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 发布 release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ZIP="pixel-cn-gnss-${VERSION}.zip"
+          SHA256=$(sha256sum "$ZIP" | cut -d' ' -f1)
+
+          # 取当前 tag 之前最近的 tag；首个 release 没有上个 tag 时，列出全部提交
+          PREV_TAG=$(git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || true)
+          if [ -n "${PREV_TAG}" ]; then
+            RANGE="${PREV_TAG}..${GITHUB_REF_NAME}"
+            FULL_CHANGELOG="https://github.com/${GITHUB_REPOSITORY}/compare/${PREV_TAG}...${GITHUB_REF_NAME}"
+          else
+            RANGE="${GITHUB_REF_NAME}"
+            FULL_CHANGELOG="https://github.com/${GITHUB_REPOSITORY}/commits/${GITHUB_REF_NAME}"
+          fi
+
+          {
+            echo "## 模块信息"
+            echo ""
+            echo "| 项目 | 值 |"
+            echo "| --- | --- |"
+            echo "| 模块版本 | \`${VERSION}\` |"
+            echo "| 构建产物 | \`${ZIP}\` |"
+            echo "| SHA-256 | \`${SHA256}\` |"
+            echo ""
+            echo "## Changelog"
+            echo ""
+            # 从新到旧列出提交，格式: [`commit号`](commit链接) commit summary
+            git log "${RANGE}" --pretty=format:"[%x60%h%x60](https://github.com/${GITHUB_REPOSITORY}/commit/%H) %s"
+            echo ""
+            echo ""
+            echo "## Full Changelog"
+            echo ""
+            echo "${FULL_CHANGELOG}"
+          } > release-notes.md
+
+          gh release create "${GITHUB_REF_NAME}" "$ZIP" \
+            --title "v${VERSION}" \
+            --notes-file release-notes.md
