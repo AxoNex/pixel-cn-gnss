@@ -89,14 +89,6 @@ sh build.sh --canary   # 输出 pixel-cn-gnss-canary.zip（CI 用）
 - 若真机 gps.xml 未出现字面 `supl.google.com`（属异常情况），sed 不会命中，
   安装日志会提示手动检查。
 
-## 更新日志
-
-- **v1.1**（2026-11-24）：修复端口遗漏——真机实测发现 Pixel 默认
-  `SuplPort="7275"`（不是此前依据三星参考文件假设的 7276），而 v1.0 的
-  `customize.sh` 未改端口，导致指向千寻加密端口 7275 却关闭了 TLS（协议不匹配）。
-  现补上 `7275 → 7276` 的 sed 替换，并修正文档。
-- **v1.0**（2026-11-24）：初始版本。
-
 ## 许可证
 
 本项目采用 [Apache License 2.0](LICENSE) 授权。
