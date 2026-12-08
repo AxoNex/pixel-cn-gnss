@@ -1,11 +1,11 @@
-# Pixel 8 Pro 国内 GNSS 修复（KernelSU/Magisk 模块）
+# Pixel 国内 GNSS 修复（KernelSU/Magisk 模块）
 
-针对 Pixel 8 Pro 刷 LineageOS 24（Android 17）+ gapps 后，在国内
+针对 Pixel 刷 LineageOS 24（Android 17）+ gapps 后，在国内
 **无法获得有效卫星定位**（地图一直处于"正在定位"）的问题。
 
 ## 根因（两层）
 
-1. **A-GPS/SUPL 被墙**：Pixel 8 Pro 的 GNSS 是 Broadcom 芯片，Google 的
+1. **A-GPS/SUPL 被墙**：Pixel 的 GNSS 是 Broadcom 芯片，Google 的
    `android.hardware.gnss@2.1-impl-google.so` 默认用
    `supl.google.com:7275`（TLS）做辅助定位（SUPL），该服务器在国内被墙，
    冷启动无法下载星历/历书，首次定位极慢甚至失败。
@@ -38,7 +38,7 @@
 | `time.android.com` | 123 | NTP/UDP | ❌ 超时（被墙） |
 
 千寻官方公告确认：`7275` 为**加密**端口，`7276` 为**明文**端口。
-真机实测：Pixel 8 Pro 默认 `SuplPort="7275"` + `tlsEnable="true"`
+真机实测：Pixel 默认 `SuplPort="7275"` + `tlsEnable="true"`
 （指向 Google 的 TLS SUPL 端点），故模块将其改为 `supl.qxwz.com:7276`
 + 关闭 TLS（明文端口，无需证书，最可靠）。
 
@@ -91,7 +91,7 @@ sh build.sh --canary   # 输出 pixel-cn-gnss-canary.zip（CI 用）
 
 ## 更新日志
 
-- **v1.1**（2026-11-24）：修复端口遗漏——真机实测发现 Pixel 8 Pro 默认
+- **v1.1**（2026-11-24）：修复端口遗漏——真机实测发现 Pixel 默认
   `SuplPort="7275"`（不是此前依据三星参考文件假设的 7276），而 v1.0 的
   `customize.sh` 未改端口，导致指向千寻加密端口 7275 却关闭了 TLS（协议不匹配）。
   现补上 `7275 → 7276` 的 sed 替换，并修正文档。
