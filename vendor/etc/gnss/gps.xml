@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ============================================================
+  Pixel  国内 GNSS 修复 — 静态兜底模板
+  目标文件: /vendor/etc/gnss/gps.xml  (Broadcom GLgps 配置)
+  ============================================================
+
+  正常安装时，customize.sh 会优先读取真机 /vendor/etc/gnss/gps.xml，
+  仅替换 SUPL 服务器后写入覆盖文件，从而保留设备专属属性。
+  本模板仅在该读取失败时兜底使用。
+
+  修改要点（已实测验证）：
+    acSuplServer  : supl.google.com  ->  supl.qxwz.com  (千寻位置 FindNow)
+    SuplPort      : 7276  (千寻明文 SUPL 端口，本机 TCP 实测可达)
+    SuplTlsEnable : true  ->  false   (7276 为明文端口，无需 TLS)
+
+  实测依据（Asia/Shanghai，2026-11）：
+    supl.qxwz.com:7276   TCP OPEN（可用）
+    supl.google.com:7276 TCP CLOSED（被墙，无法连接）
+    千寻官方公告(www.qxwz.com/lp/fuwugonggao)：7275=加密端口，7276=明文端口
+-->
+<glgps xmlns="http://www.glpals.com/"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.glpals.com/glconfig.xsd">
+    <hal
+        SuplEnable="true"
+        SuplUseApn="false"
+        SuplTlsCertPath="/vendor/etc/gnss/gps.cer"
+        SuplTlsEnable="false"
+        SuplSslMethod="SSLv23"
+        acSuplServer="supl.qxwz.com"
+        SuplPort="7276"
+        SuplVersion="2"
+        SuplUT1Seconds="60"
+        SuplUT2Seconds="180"
+        SuplUT3Seconds="1800"
+        TcpConnectionTimeout="10"
+        LbsEnable="true"
+        LbsServer="BCMLS2.glpals.com"
+        LbsPort="7275"
+        HttpSyncLto="true"
+        LtoDir="/data/vendor/location/"
+        LbsCellEnable="true"
+        SyncLto="false"
+        SuplLppCapable="false"
+    />
+    <gll
+        LogFacMask="0x0"
+    />
+    <gll_features
+    />
+</glgps>

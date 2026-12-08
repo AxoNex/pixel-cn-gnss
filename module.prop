@@ -1,0 +1,6 @@
+id=pixel8pro_cn_gnss
+name=Pixel 国内 GNSS 修复
+version=v1.1
+versionCode=2
+author=AxoNex
+description=替换 SUPL 服务器为千寻位置 supl.qxwz.com:7276(明文)，修复国内 A-GPS 冷启动慢/无法定位；设置框架 NTP 为 ntp.aliyun.com。适配 Android 17。
